@@ -14,6 +14,15 @@ window.onUserInteraction = (() => {
   };
 })();
 
+/**
+ * The height of the area the page scrolls within. The lowest scroll position
+ * is `scrollHeight - clientHeight`, which is not always `innerHeight`; a
+ * progress measured against the latter stops short of 100% at the very end.
+ */
+const scrollViewportHeight = () =>
+  (document.scrollingElement ?? document.documentElement).clientHeight ||
+  window.innerHeight;
+
 /* eslint-disable no-console */
 window.reader = new (function () {
   const {
@@ -105,7 +114,7 @@ window.reader = new (function () {
    */
   this.chapterTop = this.paddingTop;
   this.chapterHeight = this.chapterElement.scrollHeight;
-  this.layoutHeight = window.innerHeight;
+  this.layoutHeight = scrollViewportHeight();
   this.layoutWidth = window.innerWidth;
 
   this.layoutEvent = undefined;
@@ -140,7 +149,7 @@ window.reader = new (function () {
   };
 
   this.refresh = () => {
-    this.layoutHeight = window.innerHeight;
+    this.layoutHeight = scrollViewportHeight();
     this.layoutWidth = window.innerWidth;
     this.paddingTop =
       parseFloat(

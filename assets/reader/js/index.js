@@ -1,5 +1,8 @@
 const { div, p, img, button, span } = van.tags;
 
+/** How far, in pixels, from the end of the page still counts as its end. */
+const END_TOLERANCE = 1;
+
 const seekbarEnd = () => {
   const { chapterTop, chapterHeight, chapterElement, segments } = reader;
   const chapterEnd = chapterTop + chapterHeight;
@@ -33,10 +36,12 @@ const onScrollRatio = (() => {
       continuousScroll.update();
       const end = seekbarEnd();
       const viewportBottom = window.scrollY + reader.layoutHeight;
-      const ratio = Math.min(
-        1,
-        (viewportBottom - reader.chapterTop) / (end - reader.chapterTop),
-      );
+      // Scroll positions are not always whole pixels, so the lowest one can
+      // fall just short of the end.
+      const ratio =
+        viewportBottom >= end - END_TOLERANCE
+          ? 1
+          : (viewportBottom - reader.chapterTop) / (end - reader.chapterTop);
       for (const callback of callbacks) {
         callback(ratio);
       }
