@@ -31,6 +31,8 @@ export const HEIGHTS: Record<number, number> = {
   3: 5000,
   4: 3000,
   5: 3500,
+  /** Shorter than the screen. */
+  6: 500,
 };
 
 type Posted = { type: string; data?: number; chapterId?: number };
@@ -154,6 +156,9 @@ export const loadReader = async ({
           }
           return 0;
         };
+        const isFlowElement = (el: Element) =>
+          el.classList.contains('continuous-chapter-divider') ||
+          el.classList.contains('LNReader-chapter-continued');
         const documentOffset = (el: Element) => {
           let top = PADDING_TOP;
           for (const child of Array.from(win.document.body.children)) {
@@ -179,6 +184,11 @@ export const loadReader = async ({
         win.scrollBy = () => {};
         win.Element.prototype.scrollIntoView = () => {};
         win.HTMLElement.prototype.getBoundingClientRect = function () {
+          // Only the chapters take part in the layout; the rest of the page is
+          // fixed to the screen and does not move when scrolling.
+          if (this.id !== 'LNReader-chapter' && !isFlowElement(this)) {
+            return { top: 0, bottom: 0, left: 0, right: 0 } as DOMRect;
+          }
           const top = documentOffset(this) - win.scrollY;
           return { top, bottom: top + heightOf(this) } as DOMRect;
         };

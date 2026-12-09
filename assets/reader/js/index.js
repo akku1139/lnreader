@@ -3,6 +3,29 @@ const { div, p, img, button, span } = van.tags;
 /** How far, in pixels, from the end of the page still counts as its end. */
 const END_TOLERANCE = 1;
 
+/**
+ * How far through a chapter the reader is, as shown in the reader: 0 with the
+ * first line of the chapter at the top of the screen, 1 once the screen
+ * cannot go any further through it. That differs from the value saved to
+ * restore the position, which is measured at the bottom of the screen: it
+ * would already read a screenful at the very start of the chapter.
+ */
+const scrollRatio = (scrollY, top, end, viewportHeight) => {
+  // Scroll positions are not always whole pixels, so the lowest one can fall
+  // just short of the end.
+  if (scrollY + viewportHeight >= end - END_TOLERANCE) {
+    return 1;
+  }
+  const range = end - top - viewportHeight;
+  // A chapter that fits on the screen has nothing to scroll through, and the
+  // end of it is not in view yet.
+  return range > 0 ? Math.max(0, (scrollY - top) / range) : 0;
+};
+
+/** The scroll offset at which `scrollRatio` is `ratio`. */
+const scrollOffsetFor = (ratio, top, end, viewportHeight) =>
+  top + Math.max(0, end - top - viewportHeight) * ratio;
+
 const seekbarEnd = () => {
   const { chapterTop, chapterHeight, chapterElement, segments } = reader;
   const chapterEnd = chapterTop + chapterHeight;
@@ -35,13 +58,12 @@ const onScrollRatio = (() => {
       // Settles which chapter is current first: the ratio is relative to it.
       continuousScroll.update();
       const end = seekbarEnd();
-      const viewportBottom = window.scrollY + reader.layoutHeight;
-      // Scroll positions are not always whole pixels, so the lowest one can
-      // fall just short of the end.
-      const ratio =
-        viewportBottom >= end - END_TOLERANCE
-          ? 1
-          : (viewportBottom - reader.chapterTop) / (end - reader.chapterTop);
+      const ratio = scrollRatio(
+        window.scrollY,
+        reader.chapterTop,
+        end,
+        reader.layoutHeight,
+      );
       for (const callback of callbacks) {
         callback(ratio);
       }
@@ -133,13 +155,13 @@ const Scrollbar = () => {
     percentage.val = parseInt(ratio * 100);
     if (lock) {
       window.scrollTo({
-        // Kept inside the current chapter: the top of the screen crossing into
-        // the previous one would make that one current.
-        top: Math.max(
+        // Never above the current chapter: the top of the screen crossing
+        // into the previous one would make that one current.
+        top: scrollOffsetFor(
+          ratio,
           reader.chapterTop,
-          reader.chapterTop +
-            (seekbarEnd() - reader.chapterTop) * ratio -
-            reader.layoutHeight,
+          seekbarEnd(),
+          reader.layoutHeight,
         ),
         behavior: 'instant',
       });

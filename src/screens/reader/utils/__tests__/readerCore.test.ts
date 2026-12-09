@@ -217,8 +217,12 @@ describe('reader seekbar', () => {
     window.dispatchEvent(new Event('scroll'));
     await settle(window);
 
-    expect(document.getElementById('reader-percentage')?.textContent).toBe(
-      '98%',
+    // The end of the text is on screen, but the controls below it are not:
+    // the seekbar has not reached the end yet. What it shows on the way is a
+    // function of the scrollable range, so only the position is asserted.
+    expect(window.scrollY).toBe(CHAPTER_HEIGHT - VIEWPORT.height);
+    expect(document.getElementById('reader-percentage')?.textContent).not.toBe(
+      '100%',
     );
 
     const slider = document.getElementById('scrollbar-slider')!;
