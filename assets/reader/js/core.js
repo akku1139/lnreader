@@ -91,15 +91,20 @@ window.reader = new (function () {
   });
 
   //layout props
-  this.paddingTop = parseInt(
-    getComputedStyle(document.querySelector('body')).getPropertyValue(
-      'padding-top',
-    ),
-    10,
-  );
-  /** Document offset the current chapter starts at, in scroll mode. */
-  this.chapterTop = 0;
-  this.chapterHeight = this.chapterElement.scrollHeight + this.paddingTop;
+  this.paddingTop =
+    parseInt(
+      getComputedStyle(document.querySelector('body')).getPropertyValue(
+        'padding-top',
+      ),
+      10,
+    ) || 0;
+  /**
+   * Document offset the current chapter's text starts at, and its height, in
+   * scroll mode. The chapter divider above an appended chapter belongs to
+   * neither this chapter nor the previous one.
+   */
+  this.chapterTop = this.paddingTop;
+  this.chapterHeight = this.chapterElement.scrollHeight;
   this.layoutHeight = window.innerHeight;
   this.layoutWidth = window.innerWidth;
 
@@ -123,7 +128,14 @@ window.reader = new (function () {
         segment => segment.element === this.chapterElement,
       ),
     );
-    this.chapterTop = index > 0 ? ends[index - 1] : 0;
+    const segment = this.segments[index];
+    // Taken from where the chapter really is rather than from the end of the
+    // one before it: the divider between them is not part of the chapter, and
+    // once chapters above are trimmed the first one left is not the host.
+    this.chapterTop =
+      segment === this.hostSegment
+        ? this.paddingTop
+        : segment.element.getBoundingClientRect().top + window.scrollY;
     this.chapterHeight = ends[index] - this.chapterTop;
   };
 
@@ -199,11 +211,18 @@ window.reader = new (function () {
       this.post({
         type: 'save',
         chapterId: this.chapter.id,
-        data: parseInt(
-          ((window.scrollY + this.layoutHeight - this.chapterTop) /
-            this.chapterHeight) *
-            100,
-          10,
+        // Whole percents: rounding keeps the restored position within half a
+        // percent of the chapter, where truncating could lose a whole one.
+        data: Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round(
+              ((window.scrollY + this.layoutHeight - this.chapterTop) /
+                this.chapterHeight) *
+                100,
+            ),
+          ),
         ),
       });
     }
@@ -829,7 +848,10 @@ window.pageReader = new (function () {
       requestAnimationFrame(() => {
         reader.refresh();
         window.scrollTo({
-          top: reader.chapterHeight * ratio - reader.layoutHeight,
+          top:
+            reader.chapterTop +
+            reader.chapterHeight * ratio -
+            reader.layoutHeight,
           behavior: reader.scrollBehavior(),
         });
       });

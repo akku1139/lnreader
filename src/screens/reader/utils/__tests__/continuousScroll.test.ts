@@ -140,7 +140,13 @@ const loadContinuousScroll = () => {
       const index = reader.segments.findIndex(
         segment => segment.element === reader.chapterElement,
       );
-      reader.chapterTop = index > 0 ? ends[index - 1] : 0;
+      // Mirrors `measureChapter` in core.js: a chapter starts where its own
+      // element does, which is after the divider that precedes it.
+      const segment = reader.segments[index];
+      reader.chapterTop =
+        segment === reader.hostSegment
+          ? 0
+          : segment.element.getBoundingClientRect().top + page.scrollY;
       reader.chapterHeight = ends[index] - reader.chapterTop;
     },
     renderChapterHTML: segment => {
