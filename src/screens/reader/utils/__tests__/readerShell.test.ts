@@ -1,5 +1,6 @@
 import type { ChapterInfo, NovelInfo } from '@database/types';
 import {
+  LOCAL_CHAPTER_ORIGIN,
   ReaderShellKey,
   buildChapterPayload,
   buildSetChapterScript,
@@ -126,6 +127,24 @@ describe('shouldReloadShell', () => {
         ready,
       ),
     ).toBe(false);
+  });
+
+  it('gives downloaded and local chapters a local origin instead of none', () => {
+    // Without a base URL the page has an opaque origin and cannot use
+    // localStorage, cookies or secure-context APIs (issue #1999).
+    expect(key({ isDownloaded: true }).baseUrl).toBe(LOCAL_CHAPTER_ORIGIN);
+    expect(
+      buildShellKey({
+        plugin: undefined,
+        isDownloaded: false,
+        pluginCustomJS: false,
+        readerDir: 'ltr',
+        theme: { primary: '#fff' },
+        customJS: '',
+        customCSS: '',
+      }).baseUrl,
+    ).toBe(LOCAL_CHAPTER_ORIGIN);
+    expect(key().baseUrl).toBe(plugin.site);
   });
 
   it.each<[string, Partial<Parameters<typeof buildShellKey>[0]>]>([

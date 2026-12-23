@@ -68,6 +68,15 @@ export type ReaderShellKey = {
   pluginCustomJS: boolean;
 };
 
+/**
+ * Origin for a chapter that has no site of its own: a downloaded chapter, or a
+ * local EPUB. A WebView document loaded from inline HTML without a base URL has
+ * an opaque origin, and browsers refuse origin-scoped storage (localStorage,
+ * cookies, IndexedDB) and secure-context APIs (clipboard) there - issue #1999.
+ * A `.local` host keeps it clear of every plugin's own origin.
+ */
+export const LOCAL_CHAPTER_ORIGIN = 'https://lnreader.local/';
+
 export const buildShellKey = ({
   plugin,
   isDownloaded,
@@ -86,7 +95,9 @@ export const buildShellKey = ({
   customCSS: string;
 }): ReaderShellKey => ({
   pluginId: plugin?.id,
-  baseUrl: isDownloaded ? undefined : plugin?.site,
+  baseUrl: isDownloaded
+    ? LOCAL_CHAPTER_ORIGIN
+    : (plugin?.site ?? LOCAL_CHAPTER_ORIGIN),
   requestInit: JSON.stringify(plugin?.imageRequestInit ?? null),
   readerDir,
   theme: JSON.stringify(theme),
