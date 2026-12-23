@@ -577,8 +577,10 @@ export default function useChapter(
 
       // Progress is reported repeatedly while reading the end of a chapter;
       // marking it read (and pushing it to the tracker, which is a network
-      // call) only has to happen once.
-      if (percentage >= 97 && markedReadRef.current !== target.id) {
+      // call) only has to happen once. Progress is normalised over the
+      // chapter's scroll range, so 100 is the end of the chapter and nothing
+      // else.
+      if (percentage >= 100 && markedReadRef.current !== target.id) {
         // a relative number
         markedReadRef.current = target.id;
         markChapterRead(target.id);
