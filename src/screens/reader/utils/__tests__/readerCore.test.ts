@@ -55,10 +55,15 @@ const loadReader = async ({
   pageReader = false,
   customJS = '',
   bionicReading = false,
+  pageContentRight = 0,
+  scrollWidthPages = 5,
 }: {
   pageReader?: boolean;
   customJS?: string;
   bionicReading?: boolean;
+  /** Right edge of the laid out paged content, as Range.getClientRects reports it. */
+  pageContentRight?: number;
+  scrollWidthPages?: number;
 } = {}) => {
   const posted: Posted[] = [];
   const scrollCalls: number[] = [];
@@ -132,6 +137,21 @@ const loadReader = async ({
         };
         win.scrollBy = () => {};
         win.Element.prototype.scrollIntoView = () => {};
+        // jsdom does no layout: a Range over element content reports no rects,
+        // which is also the reader's "cannot measure" fallback path. Tests that
+        // check the measured column count pass `pageContentRight`.
+        win.Range.prototype.getClientRects = function () {
+          return pageContentRight
+            ? ([
+                {
+                  right: pageContentRight,
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                },
+              ] as unknown as DOMRectList)
+            : ([] as unknown as DOMRectList);
+        };
         const isChapter = (el: Element) => el.id === 'LNReader-chapter';
         Object.defineProperty(win.HTMLElement.prototype, 'scrollHeight', {
           get() {
@@ -141,7 +161,7 @@ const loadReader = async ({
         Object.defineProperty(win.HTMLElement.prototype, 'scrollWidth', {
           get() {
             // Five pages worth of columns in page reader mode.
-            return isChapter(this) ? VIEWPORT.width * 5 : 0;
+            return isChapter(this) ? VIEWPORT.width * scrollWidthPages : 0;
           },
         });
         Object.defineProperty(win.HTMLElement.prototype, 'clientWidth', {
@@ -308,6 +328,35 @@ describe('reader seekbar', () => {
 
     expect(posted).toContainEqual({ type: 'save', chapterId: 1, data: 25 });
     close();
+  });
+});
+
+describe('paged reader columns', () => {
+  it('counts the columns the content reaches, not what scrollWidth reports', async () => {
+    // An engine that reports only the last column's content would make
+    // scrollWidth say four columns while the text runs into a fifth (issue
+    // #1816: the last page could never be shown).
+    const page = await loadReader({
+      pageReader: true,
+      scrollWidthPages: 4,
+      pageContentRight: 4 * VIEWPORT.width + 100,
+    });
+    expect(page.window.pageReader.totalPages.val).toBe(5);
+
+    page.window.pageReader.movePage(4);
+    expect(page.window.pageReader.page.val).toBe(4);
+    expect(page.posted.filter(event => event.type === 'next')).toEqual([]);
+    page.close();
+  });
+
+  it('does not count an empty column past the content', async () => {
+    const page = await loadReader({
+      pageReader: true,
+      scrollWidthPages: 6,
+      pageContentRight: 4 * VIEWPORT.width + 100,
+    });
+    expect(page.window.pageReader.totalPages.val).toBe(5);
+    page.close();
   });
 });
 

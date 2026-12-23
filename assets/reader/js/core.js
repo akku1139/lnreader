@@ -848,7 +848,8 @@ window.pageReader = new (function () {
     const horizontalPadding =
       (parseFloat(chapterStyle.paddingLeft) || 0) +
       (parseFloat(chapterStyle.paddingRight) || 0);
-    this.totalPages.val = Math.max(
+    // Fallback estimate for engines where the content cannot be measured.
+    const fallbackTotal = Math.max(
       1,
       Math.floor(
         (reader.chapterWidth + horizontalPadding) /
@@ -856,6 +857,7 @@ window.pageReader = new (function () {
           0.001,
       ),
     );
+    this.totalPages.val = contentColumns() || fallbackTotal;
 
     if (this.chapterEndingVisible.val) {
       return;
@@ -887,6 +889,49 @@ window.pageReader = new (function () {
       ? ''
       : 'none';
     this.showChapterEnding(nextChapterScreenVisible, true);
+  };
+
+  /**
+   * Columns the chapter's content occupies in page mode, measured from the
+   * laid out content itself.
+   *
+   * `scrollWidth` is engine specific for a multi-column box: Firefox reports
+   * every column box, while an engine that only expands to the last column's
+   * content would leave `totalPages` one short and its last page unreachable
+   * (issue #1816). Measuring the content also never counts an empty trailing
+   * column. Returns 0 when nothing can be measured, so the caller can fall
+   * back to the scroll-width estimate.
+   */
+  const contentColumns = () => {
+    const element = reader.chapterElement;
+    if (!element.clientWidth) {
+      return 0;
+    }
+    const style = getComputedStyle(element);
+    const paddingLeft = parseFloat(style.paddingLeft) || 0;
+    const paddingRight = parseFloat(style.paddingRight) || 0;
+    const columnWidth =
+      parseFloat(style.columnWidth) ||
+      Math.max(0, element.clientWidth - paddingLeft - paddingRight);
+    const columnGap = parseFloat(style.columnGap) || 0;
+    const pitch = columnWidth + columnGap;
+    if (!(pitch > 0) || typeof document.createRange !== 'function') {
+      return 0;
+    }
+    const range = document.createRange();
+    if (typeof range.getClientRects !== 'function') {
+      return 0;
+    }
+    range.selectNodeContents(element);
+    const elementLeft = element.getBoundingClientRect().left;
+    let contentRight = 0;
+    for (const rect of range.getClientRects()) {
+      contentRight = Math.max(contentRight, rect.right - elementLeft);
+    }
+    if (!contentRight) {
+      return 0;
+    }
+    return Math.max(1, Math.ceil((contentRight - paddingLeft) / pitch));
   };
 
   van.derive(() => {
