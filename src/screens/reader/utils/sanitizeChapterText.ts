@@ -1,5 +1,6 @@
 import { getString } from '@i18n/translations';
 import sanitizeHtml from 'sanitize-html';
+import { prepareChapterHtml } from './scopeChapterCss';
 
 const PLUGIN_ISSUE_REPORT_URL =
   'https://github.com/lnreader/lnreader-plugins/issues/new';
@@ -108,7 +109,7 @@ export const sanitizeChapterText = (
   chapterName: string,
   html: string,
 ): string => {
-  const text = sanitizeHtml(html, sanitizeOptions);
+  const text = prepareChapterHtml(sanitizeHtml(html, sanitizeOptions));
 
   return (
     text ||

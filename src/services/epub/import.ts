@@ -18,6 +18,7 @@ import NativeZipArchive from '@modules/native-zip-archive';
 import { epub } from '@modules/nitro-epub';
 import { showToast } from '@utils/showToast';
 import { createImportProgressReporter } from './importProgress';
+import { inlineStylesheets, type EpubStylesheet } from './inlineStylesheets';
 
 const decodePath = (path: string) => {
   try {
@@ -78,6 +79,7 @@ const insertLocalChapter = async (
   name: string,
   path: string,
   releaseTime: string,
+  stylesheets: EpubStylesheet[],
 ) => {
   const { insertId } = await dbManager.write(async tx => {
     return tx
@@ -99,6 +101,7 @@ const insertLocalChapter = async (
     if (!chapterText) {
       return [];
     }
+    chapterText = inlineStylesheets(chapterText, stylesheets);
     const novelDir = `${NOVEL_STORAGE}/local/${novelId}`;
     chapterText = chapterText.replace(
       /[=](?<= href=| src=)(["'])([^]*?)\1/g,
@@ -150,6 +153,20 @@ export const importEpub = async (
       novel.summary || '',
     );
     const now = dayjs().toISOString();
+    const stylesheets: EpubStylesheet[] = [];
+    for (const filePath of novel.cssPaths) {
+      try {
+        const css = await NativeFile.readFile(decodePath(filePath));
+        if (css) {
+          stylesheets.push({
+            name: filePath.split(/[/\\]/).pop() ?? '',
+            css,
+          });
+        }
+      } catch {
+        // A stylesheet that cannot be read is simply left out of the chapter.
+      }
+    }
     if (novel.chapters) {
       const reportProgress = createImportProgressReporter(setMeta);
       for (let i = 0; i < novel.chapters?.length; i++) {
@@ -158,7 +175,14 @@ export const importEpub = async (
           chapter.name = chapter.path.split(/[/\\]/).pop() || 'unknown';
         }
 
-        await insertLocalChapter(novelId, i, chapter.name, chapter.path, now);
+        await insertLocalChapter(
+          novelId,
+          i,
+          chapter.name,
+          chapter.path,
+          now,
+          stylesheets,
+        );
         reportProgress(i + 1, novel.chapters.length, chapter.name);
       }
     }

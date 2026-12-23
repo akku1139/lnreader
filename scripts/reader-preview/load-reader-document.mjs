@@ -3,10 +3,6 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const BUILDER = path.resolve(
-  here,
-  '../../src/screens/reader/utils/readerDocument.ts',
-);
 
 // Loading the app's TypeScript in Node triggers two harmless warnings: the
 // repo is not a `type: module` package, and type stripping is experimental.
@@ -26,21 +22,23 @@ process.emitWarning = (warning, ...rest) => {
 };
 
 /**
- * Loads the *production* reader document builder into Node.
+ * Loads one of the app's pure TypeScript modules into Node.
  *
  * The types come off with `module.stripTypeScriptTypes` (Node 22.13+, the
  * floor in `engines`) and the result is imported from a data URL, so the
- * preview shares the app's builder with no build step and no dependency.
- * Node versions that import `.ts` by themselves are used as a fallback.
+ * preview shares app code with no build step and no dependency. Node versions
+ * that import `.ts` by themselves are used as a fallback. The module may only
+ * have type imports: a data URL cannot resolve runtime imports.
  */
-export async function loadReaderDocument() {
+export async function loadTypeScriptModule(relativePath) {
+  const file = path.resolve(here, relativePath);
   const strip = await import('node:module').then(
     module => module.stripTypeScriptTypes,
     () => undefined,
   );
   if (!strip || process.env.READER_PREVIEW_NATIVE_TS) {
     try {
-      return await import(pathToFileURL(BUILDER).href);
+      return await import(pathToFileURL(file).href);
     } catch (error) {
       if (error?.code !== 'ERR_UNKNOWN_FILE_EXTENSION') {
         throw error;
@@ -50,13 +48,21 @@ export async function loadReaderDocument() {
 
   if (!strip) {
     throw new Error(
-      'This Node cannot load the reader document builder; use Node 22.13 or newer.',
+      'This Node cannot load the app TypeScript modules; use Node 22.13 or newer.',
     );
   }
-  const source = readFileSync(BUILDER, 'utf8');
+  const source = readFileSync(file, 'utf8');
   const javascript = strip(source, { mode: 'strip' });
   const url = `data:text/javascript;base64,${Buffer.from(javascript).toString(
     'base64',
   )}`;
   return await import(url);
 }
+
+/** The production reader document builder. */
+export const loadReaderDocument = () =>
+  loadTypeScriptModule('../../src/screens/reader/utils/readerDocument.ts');
+
+/** The production chapter markup preparation (CSS scoping). */
+export const loadChapterStyles = () =>
+  loadTypeScriptModule('../../src/screens/reader/utils/scopeChapterCss.ts');

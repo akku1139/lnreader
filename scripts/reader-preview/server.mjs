@@ -13,7 +13,10 @@ import {
   strings,
   theme,
 } from './fixtures.mjs';
-import { loadReaderDocument } from './load-reader-document.mjs';
+import {
+  loadChapterStyles,
+  loadReaderDocument,
+} from './load-reader-document.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -33,6 +36,7 @@ const MIME_TYPES = new Map([
 ]);
 
 const { buildReaderDocument } = await loadReaderDocument();
+const { prepareChapterHtml } = await loadChapterStyles();
 
 /** One preview tab's reader settings, so a document reload keeps them. */
 const sessions = new Map();
@@ -112,7 +116,9 @@ const buildDocument = ({ session, chapter, progress }) => {
     novel,
     chapter: { ...chapterRow(chapter), progress },
     chapterName: chapter.name,
-    chapterHtml: chapter.html,
+    // The app runs the chapter through sanitize-html first; the preview keeps
+    // the fixtures as they are and applies the same preparation that follows.
+    chapterHtml: prepareChapterHtml(chapter.html),
     strings,
     nextChapterScreenVisible: false,
     batteryLevel: 1,
@@ -150,7 +156,10 @@ const handle = async (req, res) => {
     if (!chapter) {
       return sendJson(res, { error: 'unknown chapter' }, 404);
     }
-    return sendJson(res, { chapter: chapterRow(chapter), html: chapter.html });
+    return sendJson(res, {
+      chapter: chapterRow(chapter),
+      html: prepareChapterHtml(chapter.html),
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/session') {
