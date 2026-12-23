@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LNReader reader preview</title>
+    <link rel="stylesheet" href="/preview/preview.css" />
+  </head>
+  <body>
+    <aside id="controls">
+      <h1>Reader preview</h1>
+      <p class="hint">
+        The pane on the right is the production reader document: same markup,
+        same stylesheet order, same script order, served by Node with the real
+        <code>assets/reader</code> files.
+      </p>
+
+      <section>
+        <h2>Chapter</h2>
+        <label>
+          Chapter
+          <select id="chapter"></select>
+        </label>
+        <label>
+          Open at progress (%)
+          <span class="row">
+            <input
+              id="open-progress"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              value="0"
+            />
+            <button id="open-chapter" type="button">Open</button>
+          </span>
+        </label>
+        <button id="reload" type="button">Reload document</button>
+      </section>
+
+      <section>
+        <h2>Reading mode</h2>
+        <label class="check">
+          <input id="page-reader" type="checkbox" />
+          Paged reader (<code>pageReader</code>)
+        </label>
+        <label class="check">
+          <input id="no-animation" type="checkbox" />
+          No page animation
+        </label>
+        <label class="check">
+          <input id="infinite-scroll" type="checkbox" />
+          Infinite scrolling
+        </label>
+        <label class="check">
+          <input id="vertical-seekbar" type="checkbox" checked />
+          Vertical seekbar
+        </label>
+        <label class="check">
+          <input id="swipe" type="checkbox" />
+          Swipe gestures
+        </label>
+        <label class="check">
+          <input id="tap-to-scroll" type="checkbox" />
+          Tap to scroll
+        </label>
+      </section>
+
+      <section>
+        <h2>Text</h2>
+        <label>
+          Text size <output id="text-size-value"></output>
+          <input id="text-size" type="range" min="12" max="50" step="1" />
+        </label>
+        <label>
+          Line height <output id="line-height-value"></output>
+          <input id="line-height" type="range" min="1" max="2.5" step="0.05" />
+        </label>
+        <label>
+          Padding <output id="padding-value"></output>
+          <input id="padding" type="range" min="0" max="48" step="1" />
+        </label>
+        <label>
+          Align
+          <select id="text-align">
+            <option value="left">left</option>
+            <option value="center">center</option>
+            <option value="right">right</option>
+            <option value="justify">justify</option>
+          </select>
+        </label>
+        <label>
+          Font
+          <select id="font-family"></select>
+        </label>
+        <label>
+          Theme
+          <select id="theme">
+            <option value="dark">Dark (#292832)</option>
+            <option value="light">Light (#f5f5fa)</option>
+            <option value="white">White (#ffffff)</option>
+            <option value="sepia">Sepia (#f7dfc6)</option>
+            <option value="black">Black (#000000)</option>
+          </select>
+        </label>
+        <label>
+          Direction
+          <select id="reader-dir">
+            <option value="ltr">ltr</option>
+            <option value="rtl">rtl</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h2>Custom code</h2>
+        <label>
+          Custom CSS
+          <textarea id="custom-css" rows="3" spellcheck="false"></textarea>
+        </label>
+        <label>
+          Custom JS
+          <textarea id="custom-js" rows="3" spellcheck="false"></textarea>
+        </label>
+        <button id="apply-custom-code" type="button">
+          Apply (reloads the document)
+        </button>
+      </section>
+    </aside>
+
+    <main>
+      <div id="stats"></div>
+      <div id="stage">
+        <iframe
+          id="reader"
+          title="LNReader reader"
+          sandbox="allow-scripts allow-same-origin allow-modals"
+        ></iframe>
+      </div>
+      <section id="log-panel">
+        <div class="log-header">
+          <h2>ReactNativeWebView.postMessage</h2>
+          <button id="clear-log" type="button">Clear</button>
+        </div>
+        <ol id="log"></ol>
+      </section>
+    </main>
+
+    <script src="/preview/preview.js"></script>
+  </body>
+</html>

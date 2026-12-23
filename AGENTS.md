@@ -40,6 +40,7 @@ pnpm run test:rn         # jest --selectProjects rn   (React Native/component/ho
 pnpm run test:db         # jest --selectProjects db   (database/query tests, node env)
 pnpm run test:watch
 pnpm run test:coverage
+pnpm reader:preview      # serve the production reader page to a desktop browser (no Android build)
 ```
 
 Always run `pnpm run check` (or at minimum lint + type-check + the relevant
@@ -70,6 +71,18 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
   selectors, script variables, or execution timing could affect users' Custom
   CSS and JS. When changing any of these, verify chapter opening, navigation,
   and Infinite Scroll with representative snippets.
+
+## Reader preview
+
+- `pnpm reader:preview` serves the production reader document and the real
+  `assets/reader` JS/CSS to a desktop browser without an Android build; see
+  `scripts/reader-preview/README.md` for what it does and does not reproduce
+  (Android WebView origin, `file://` access, Chromium layout and native
+  modules still need a device).
+- The reader document is built by `buildReaderDocument()` in
+  `src/screens/reader/utils/readerDocument.ts`, shared by the WebView and the
+  preview. Keep that module free of runtime imports (types only) so the
+  preview can load it in Node with no build step.
 
 ## Localization (i18n)
 
