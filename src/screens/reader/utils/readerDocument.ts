@@ -91,6 +91,18 @@ export type ReaderDocumentInput = {
 export const serializeForScript = (value: unknown) =>
   JSON.stringify(value).replace(/</g, '\\u003c');
 
+const HTML_ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/** Chapter names come from plugins and file names, so they are text, not markup. */
+export const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, character => HTML_ENTITIES[character] ?? character);
+
 export const buildCustomJSScript = (customJS: string) =>
   customJS
     ? `<script id="ln-custom-js">
@@ -182,7 +194,7 @@ export const buildReaderDocument = ({
                   : 'translateX(0%)'
               };
               ${generalSettings.pageReader ? '' : 'display: none'}"
-              ">${chapterName}</div>
+              ">${escapeHtml(chapterName)}</div>
               <div id="LNReader-chapter">
                 ${chapterHtml}
               </div>

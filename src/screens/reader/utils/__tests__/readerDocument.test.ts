@@ -228,4 +228,14 @@ describe('buildReaderDocument', () => {
       'maximum-scale=1.0">\n              <link rel="stylesheet"',
     );
   });
+
+  it('shows the chapter name as text, not as markup', () => {
+    const html = document({
+      chapterName: 'Chapter <1> & "two" </div>',
+    });
+
+    expect(html).toContain(
+      '">Chapter &lt;1&gt; &amp; &quot;two&quot; &lt;/div&gt;</div>',
+    );
+  });
 });
