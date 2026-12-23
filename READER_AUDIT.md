@@ -165,23 +165,31 @@ $ curl -s -o /dev/null -w "%{http_code} %{size_download}B\n" http://127.0.0.1:52
 
 ## 7. 今後の最小修正計画
 
-1. **#2025（EPUB の CSS がリーダー設定を上書き）— 要判断**
+### 承認待ち（`akku1139/lnreader` は Issues が無効なのでここに記録）
+
+1. **#2025 EPUB の `<style>` の扱い**（下の 1）: 取り込み時にセレクタをスコープ化 / `<style>` を落とす / 設定を `!important` で優先、のどれにするか。EPUB の見た目が変わるため判断が必要。
+2. **#1999 downloaded/local 章の origin**（下の 2）: `baseUrl` に local origin フォールバックを入れるか（相対 URL 解決と既存テスト 2 件が変わる）。
+3. **保存タイミング**（下の 4）: `autoSaveInterval` を使うか、page 側 `visibilitychange`/`pagehide` で保存するか。
+4. **既読閾値**（下の 6）: 97% のままか 100% にするか。
+5. 記録: 進捗の新定義（章頭 0% / 末尾 100%）を適用済み。既存 DB 値は移行しない方針で決定済み（下の 7）。
+
+6. **#2025（EPUB の CSS がリーダー設定を上書き）— 要判断**
    - 案 1: local EPUB 取り込み時に `<style>` と `<link rel=stylesheet>` の `html`/`body` セレクタを `#LNReader-chapter` スコープへ書き換える（`EpubParser`/`sanitizeChapterText` のどちらか）。
    - 案 2: `#LNReader-chapter` 内の `<style>` を `sanitizeChapterText` で落とす（EPUB の意図的書式は消える）。
    - 案 3: `body { font-size: var(--readerSettings-textSize) }` を `!important` 的に優先（他の EPUB 書式との衝突が残る）。
    - いずれも local EPUB の見た目が変わるため承認が必要。
-2. **#1999（downloaded/local 章の origin）— 要判断**
+7. **#1999（downloaded/local 章の origin）— 要判断**
    - `buildShellKey` の `baseUrl` に、downloaded / local 章用の固定 local origin フォールバックを入れる（例 `https://lnreader.local/`）。既存テスト 2 件の更新と、相対 `src` の画像解決・`delayed` 画像経路の実機確認が必要。
-3. **#1816 — 実機測定が先**
+8. **#1816 — 実機測定が先**
    - WebView で `el.scrollWidth`, `el.clientWidth`, `getComputedStyle(el).columnWidth/Gap`, `pageReader.totalPages.val`, 最終ページの表示を採取。`scrollWidth` が最終カラムの内容幅しか返さないエンジンなら、`totalPages` を `Math.round` ではなく実カラム境界から算出する（`(maxDescendantRight - paddingLeft) / pitch` の ceil）。
-4. **保存タイミング（F）— 要判断**
+9. **保存タイミング（F）— 要判断**
    - `autoSaveInterval` を使うか、ページ側で `visibilitychange`/`pagehide` の保存を追加するか。app 側の `saveProgress` に届く経路を増やすので副作用（既読判定）を確認。
-5. **章タイトルのエスケープ（G）**
-   - `buildReaderDocument` の `chapterName` を HTML エスケープ（`& < > "`）。`buildAdjacentChapterScript` は `JSON.stringify` 済みなので影響なし。テスト追加容易。
-6. **既読判定の閾値**
-   - 現行 `percentage >= 97`。正規化後は「最後の 3% を残して既読」になる。100% 到達で既読にするかはプロダクト判断。
-7. **既存 DB progress の扱い（決定済み: 移行しない）**
-   - 旧値は「下端比率」で、新定義の同数値は別位置。章高/viewport を保存していないため厳密な移行は不可能。デフォルトは「一度だけ位置がずれる」を許容（README/PR 説明に明記）。必要なら将来 `progressFormatVersion` を章に持つ。
+10. **章タイトルのエスケープ（G）**
+    - `buildReaderDocument` の `chapterName` を HTML エスケープ（`& < > "`）。`buildAdjacentChapterScript` は `JSON.stringify` 済みなので影響なし。テスト追加容易。
+11. **既読判定の閾値**
+    - 現行 `percentage >= 97`。正規化後は「最後の 3% を残して既読」になる。100% 到達で既読にするかはプロダクト判断。
+12. **既存 DB progress の扱い（決定済み: 移行しない）**
+    - 旧値は「下端比率」で、新定義の同数値は別位置。章高/viewport を保存していないため厳密な移行は不可能。デフォルトは「一度だけ位置がずれる」を許容（README/PR 説明に明記）。必要なら将来 `progressFormatVersion` を章に持つ。
 
 ## 付録: このブランチのコミット
 
