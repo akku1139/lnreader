@@ -139,3 +139,5 @@ upstream PR 用ブランチ（`origin` に push 済み。すべて upstream mast
 - `reader-read-threshold` — 進捗正規化 + 既読閾値 100
 - `reader-preview` — HTML 生成抽出 + プレビュー + #2025 の CSS スコープ（fixture の前処理に必要）+ 監査レポート
 - `reader-audit-report` — 本レポート
+
+確認事項と上流 PR のドラフト（カバーレター）は `akku1139/lnreader` の issue #1 / #2 に置いてある。
