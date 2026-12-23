@@ -11,6 +11,7 @@ import {
   getRecentNonFatalErrors,
 } from '@services/crashLogs/recentErrors';
 import WebViewReader, { CHAPTER_SWAP_TIMEOUT_MS } from '../WebViewReader';
+import { LOCAL_CHAPTER_ORIGIN } from '../../utils/readerShell';
 
 type WebViewProps = {
   source: { html: string; baseUrl?: string };
@@ -322,7 +323,7 @@ describe('WebViewReader chapter changes', () => {
 
   it('reloads the page when the downloaded state changes', () => {
     const view = renderLoadedReader(makeChapter(1, true));
-    expect(mockWebView.props!.source.baseUrl).toBeUndefined();
+    expect(mockWebView.props!.source.baseUrl).toBe(LOCAL_CHAPTER_ORIGIN);
 
     goToChapter(view, makeChapter(2, false), '<p>Second chapter</p>');
 
