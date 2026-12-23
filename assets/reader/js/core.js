@@ -199,12 +199,7 @@ window.reader = new (function () {
       this.post({
         type: 'save',
         chapterId: this.chapter.id,
-        data: parseInt(
-          ((window.scrollY + this.layoutHeight - this.chapterTop) /
-            this.chapterHeight) *
-            100,
-          10,
-        ),
+        data: Math.round(window.readerProgress.get() * 100),
       });
     }
   };
@@ -225,6 +220,70 @@ window.reader = new (function () {
     console.error = console.log;
   }
   // end reader
+})();
+
+/**
+ * Reading progress, shared by saving, restoring, the seekbar/footer and the
+ * switch between scroll and paged mode.
+ *
+ * A chapter's progress is normalised over its scrollable range: 0% with the
+ * chapter's top at the top of the viewport and 100% with its end at the bottom
+ * of the viewport. For the last chapter in the document that end includes the
+ * chapter-ending controls, which is the last thing there is to scroll to. A
+ * chapter that fits in the viewport has no range to scroll and counts as 100%.
+ * Paged mode maps the same 0..1 range onto its first..last page.
+ */
+window.readerProgress = new (function () {
+  const clamp = ratio =>
+    Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0));
+
+  /**
+   * Document offset the reading area of the current chapter ends at. The
+   * chapter-ending controls follow the last chapter in the document.
+   */
+  this.end = () => {
+    const { chapterTop, chapterHeight, chapterElement, segments } = reader;
+    const chapterEnd = chapterTop + chapterHeight;
+    const last = segments[segments.length - 1];
+    if (last && last.element === chapterElement) {
+      const scroller = document.scrollingElement ?? document.documentElement;
+      return Math.max(chapterEnd, scroller.scrollHeight);
+    }
+    return chapterEnd;
+  };
+
+  /** Scroll range of the current chapter, in document offsets. */
+  this.range = () => {
+    const top = reader.chapterTop;
+    const maxScrollTop = this.end() - reader.layoutHeight;
+    return { top, max: maxScrollTop - top, fits: maxScrollTop <= top };
+  };
+
+  /** Progress at a scroll position, 0..1. */
+  this.get = (scrollTop = window.scrollY) => {
+    const { top, max, fits } = this.range();
+    if (fits) {
+      return 1;
+    }
+    return clamp((scrollTop - top) / max);
+  };
+
+  /** Scroll position showing a progress, inside the current chapter. */
+  this.scrollTop = ratio => {
+    const { top, max, fits } = this.range();
+    if (fits) {
+      return top;
+    }
+    return top + clamp(ratio) * max;
+  };
+
+  /** Page of a paged chapter that shows a progress. */
+  this.pageFor = (ratio, totalPages) =>
+    totalPages > 1 ? Math.round(clamp(ratio) * (totalPages - 1)) : 0;
+
+  /** Progress of a page in a paged chapter. */
+  this.pageProgress = (page, totalPages) =>
+    totalPages > 1 ? clamp(page / (totalPages - 1)) : 1;
 })();
 
 window.tts = new (function () {
@@ -758,12 +817,11 @@ window.pageReader = new (function () {
     reader.chapterElement.style.transform =
       'translateX(-' + destPage * 100 + '%)';
 
-    const newProgress = parseInt(
-      ((this.page.val + 1) / this.totalPages.val) * 100,
-      10,
+    const newProgress = Math.round(
+      readerProgress.pageProgress(this.page.val, this.totalPages.val) * 100,
     );
 
-    if (save && newProgress > reader.chapter.progress) {
+    if (save) {
       reader.chapter.progress = newProgress;
       reader.post({
         type: 'save',
@@ -776,10 +834,14 @@ window.pageReader = new (function () {
   this.repaginate = ratio => {
     const previousTotal = this.totalPages.val;
     const currentRatio =
-      previousTotal > 0 ? (this.page.val + 1) / previousTotal : 0;
+      previousTotal > 0
+        ? readerProgress.pageProgress(this.page.val, previousTotal)
+        : 0;
     const positionRatio = Number.isFinite(ratio)
       ? ratio
-      : currentRatio || reader.chapter.progress / 100;
+      : previousTotal > 0
+        ? currentRatio
+        : reader.chapter.progress / 100;
 
     reader.refresh();
     const chapterStyle = getComputedStyle(reader.chapterElement);
@@ -799,14 +861,9 @@ window.pageReader = new (function () {
       return;
     }
 
-    const destination = Math.min(
-      this.totalPages.val - 1,
-      Math.max(
-        0,
-        Math.round(
-          this.totalPages.val * Math.min(1, Math.max(0, positionRatio)),
-        ) - 1,
-      ),
+    const destination = readerProgress.pageFor(
+      positionRatio,
+      this.totalPages.val,
     );
     this.movePage(destination, { interaction: false, save: false });
   };
@@ -841,24 +898,22 @@ window.pageReader = new (function () {
       return;
     }
     if (reader.generalSettings.val.pageReader) {
-      const ratio = Math.min(
-        0.99,
-        (window.scrollY + reader.layoutHeight - reader.chapterTop) /
-          reader.chapterHeight,
-      );
+      const ratio = readerProgress.get();
       window.continuousScroll.collapse();
       document.body.classList.add('page-reader');
       requestAnimationFrame(() => this.repaginate(ratio));
     } else {
       const ratio =
-        this.totalPages.val > 0 ? (this.page.val + 1) / this.totalPages.val : 0;
+        this.totalPages.val > 0
+          ? readerProgress.pageProgress(this.page.val, this.totalPages.val)
+          : 0;
       reader.chapterElement.style.removeProperty('transform');
       reader.chapterElement.style.removeProperty('transition');
       document.body.classList.remove('page-reader');
       requestAnimationFrame(() => {
         reader.refresh();
         window.scrollTo({
-          top: reader.chapterHeight * ratio - reader.layoutHeight,
+          top: readerProgress.scrollTop(ratio),
           behavior: reader.scrollBehavior(),
         });
       });
@@ -1115,10 +1170,7 @@ function calculatePages(behavior = 'instant') {
     pageReader.repaginate(reader.chapter.progress / 100);
   } else {
     reader.refresh();
-    restoredScrollTop =
-      reader.chapterTop +
-      (reader.chapterHeight * reader.chapter.progress) / 100 -
-      reader.layoutHeight;
+    restoredScrollTop = readerProgress.scrollTop(reader.chapter.progress / 100);
     window.scrollTo({ top: restoredScrollTop, behavior });
     window.dispatchEvent(new Event('reader-position-restored'));
   }

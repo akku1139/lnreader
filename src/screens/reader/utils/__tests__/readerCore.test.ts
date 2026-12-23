@@ -198,8 +198,12 @@ const loadReader = async ({
   };
 };
 
-const restoredTop = (progress: number) =>
-  (CHAPTER_HEIGHT * progress) / 100 - VIEWPORT.height;
+/**
+ * Where a chapter at `progress` starts: the scroll range runs from the
+ * chapter's top (0%) to its end at the bottom of the viewport (100%).
+ */
+const restoredTop = (progress: number, scrollHeight = CHAPTER_HEIGHT) =>
+  ((scrollHeight - VIEWPORT.height) * progress) / 100;
 
 it('accepts a shorter horizontal swipe without treating diagonal scrolling as navigation', async () => {
   const page = await loadReader();
@@ -231,23 +235,24 @@ it('accepts a shorter horizontal swipe without treating diagonal scrolling as na
 
 describe('reader seekbar', () => {
   it('reaches 100 percent when the chapter-ending controls are in view', async () => {
-    const { window, scrollCalls, close } = await loadReader();
+    const { window, scrollCalls, close, setChapter } = await loadReader();
     const { document } = window;
     const { Event } = document.defaultView!;
-    window.reader.setAdjacentChapters({
-      nextChapter: makeChapter(2, 0),
-      strings: { nextChapter: 'Next chapter' },
-    });
     const documentHeight = CHAPTER_HEIGHT + 160;
     Object.defineProperty(document.documentElement, 'scrollHeight', {
       value: documentHeight,
     });
-    window.scrollTo({ top: restoredTop(100) });
+    await setChapter(2, 100, '<p>Second chapter</p>');
+    window.reader.setAdjacentChapters({
+      nextChapter: makeChapter(3, 0),
+      strings: { nextChapter: 'Next chapter' },
+    });
+    expect(scrollCalls.at(-1)).toBe(documentHeight - VIEWPORT.height);
     window.dispatchEvent(new Event('scroll'));
     await settle(window);
 
     expect(document.getElementById('reader-percentage')?.textContent).toBe(
-      '98%',
+      '100%',
     );
 
     const slider = document.getElementById('scrollbar-slider')!;
@@ -270,6 +275,38 @@ describe('reader seekbar', () => {
     const nextButton =
       document.querySelector<HTMLButtonElement>('.next-button');
     expect(nextButton?.textContent).toBe('Next chapter');
+    close();
+  });
+
+  it('reads 0 percent at the top of a chapter and 100 percent at its end', async () => {
+    const { window, close, setChapter, scrollCalls } = await loadReader();
+    const { Event } = window.document.defaultView!;
+
+    await setChapter(2, 0, '<p>Second chapter</p>');
+    window.dispatchEvent(new Event('scroll'));
+    await settle(window);
+    expect(scrollCalls.at(-1)).toBe(0);
+    expect(
+      window.document.getElementById('reader-percentage')?.textContent,
+    ).toBe('0%');
+
+    await setChapter(3, 50, '<p>Third chapter</p>');
+    expect(scrollCalls.at(-1)).toBe(restoredTop(50));
+    window.dispatchEvent(new Event('scroll'));
+    await settle(window);
+    expect(
+      window.document.getElementById('reader-percentage')?.textContent,
+    ).toBe('50%');
+    close();
+  });
+
+  it('saves the same normalised position the seekbar shows', async () => {
+    const { window, posted, close } = await loadReader();
+    window.scrollTo({ top: restoredTop(25) });
+
+    window.document.onscrollend?.({} as Event);
+
+    expect(posted).toContainEqual({ type: 'save', chapterId: 1, data: 25 });
     close();
   });
 });
@@ -358,9 +395,27 @@ describe('reader.setChapter', () => {
     page.window.pageReader.movePage(3);
     expect(page.posted).toContainEqual({
       type: 'save',
-      data: 80,
+      data: 75,
       chapterId: 3,
     });
+    page.close();
+  });
+
+  it('saves the page it moved to, in either direction', async () => {
+    const page = await loadReader({ pageReader: true });
+    const { pageReader, reader } = page.window;
+    const saves = () =>
+      page.posted
+        .filter(event => event.type === 'save')
+        .map(event => event.data);
+
+    pageReader.movePage(4);
+    expect(saves().at(-1)).toBe(100);
+    expect(reader.chapter.progress).toBe(100);
+
+    pageReader.movePage(0);
+    expect(saves().at(-1)).toBe(0);
+    expect(reader.chapter.progress).toBe(0);
     page.close();
   });
 
@@ -383,7 +438,7 @@ describe('reader.setChapter', () => {
 
     await page.setChapter(2, 50, '<p>Second chapter</p>');
 
-    // round(5 pages * 50%) - 1
+    // Round 50% of the four page steps (pages 0..4).
     expect(page.window.pageReader.page.val).toBe(2);
     expect(page.chapterElement().style.transform).toBe('translateX(-200%)');
     expect(page.window.pageReader.chapterEndingVisible.val).toBe(false);
