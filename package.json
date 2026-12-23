@@ -21,6 +21,7 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:queries": "jest --testPathPatterns=queries",
+    "reader:preview": "node scripts/reader-preview/server.mjs",
     "test:db": "jest --selectProjects db",
     "test:rn": "jest --selectProjects rn",
     "lint": "oxlint ./src",
