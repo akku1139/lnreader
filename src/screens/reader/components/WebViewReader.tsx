@@ -52,14 +52,13 @@ import {
   ChapterPayload,
   ReaderShellKey,
   buildChapterPayload,
-  buildCustomJSScript,
   buildSetChapterScript,
   buildShellKey,
   isSameShellKey,
   measureChapterShown,
-  serializeForScript,
   shouldReloadShell,
 } from '../utils/readerShell';
+import { buildReaderDocument } from '../utils/readerDocument';
 import {
   TTS_CONTROLLER_POSITION_MESSAGE,
   normalizeTtsControllerPosition,
@@ -791,110 +790,30 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       headers: shellPlugin?.imageRequestInit?.headers,
       method: shellPlugin?.imageRequestInit?.method,
       body: shellPlugin?.imageRequestInit?.body,
-      html: inlineReaderAssets(`
-        <!DOCTYPE html>
-          <html dir="${shell.readerDir}" class="${
-            chapterGeneralSettings.pageReaderDisableAnimation
-              ? 'no-animation'
-              : ''
-          }">
-            <head>
-              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-              <link rel="stylesheet" href="${assetsUriPrefix}/css/index.css">
-              <link rel="stylesheet" href="${assetsUriPrefix}/css/pageReader.css">
-              <link rel="stylesheet" href="${assetsUriPrefix}/css/toolWrapper.css">
-              <link rel="stylesheet" href="${assetsUriPrefix}/css/tts.css">
-              <style>
-              :root {
-                --StatusBar-currentHeight: ${STATUS_BAR_HEIGHT}px;
-                --readerSettings-theme: ${initialReaderSettings.theme};
-                --readerSettings-padding: ${initialReaderSettings.padding}px;
-                --readerSettings-textSize: ${initialReaderSettings.textSize}px;
-                --readerSettings-textColor: ${initialReaderSettings.textColor};
-                --readerSettings-textAlign: ${initialReaderSettings.textAlign};
-                --readerSettings-lineHeight: ${
-                  initialReaderSettings.lineHeight
-                };
-                --readerSettings-fontFamily: ${
-                  initialReaderSettings.fontFamily
-                };
-                --theme-primary: ${shellTheme.primary};
-                --theme-onPrimary: ${shellTheme.onPrimary};
-                --theme-secondary: ${shellTheme.secondary};
-                --theme-tertiary: ${shellTheme.tertiary};
-                --theme-onTertiary: ${shellTheme.onTertiary};
-                --theme-onSecondary: ${shellTheme.onSecondary};
-                --theme-surface: ${shellTheme.surface};
-                --theme-surface-0-9: ${color(shellTheme.surface)
-                  .alpha(0.9)
-                  .toString()};
-                --theme-onSurface: ${shellTheme.onSurface};
-                --theme-surfaceVariant: ${shellTheme.surfaceVariant};
-                --theme-onSurfaceVariant: ${shellTheme.onSurfaceVariant};
-                --theme-outline: ${shellTheme.outline};
-                --theme-outlineVariant: ${shellTheme.outlineVariant};
-                --theme-rippleColor: ${shellTheme.rippleColor};
-                }
-                </style>
-                <style id="ln-font">
-                @font-face {
-                  font-family: ${initialReaderSettings.fontFamily};
-                  src: url("file:///android_asset/fonts/${
-                    initialReaderSettings.fontFamily
-                  }.ttf");
-                }
-				</style>
-              <link rel="stylesheet" href="${pluginDir}/custom.css">
-              <style id="ln-custom-css">${shell.customCSS}</style>
-            </head>
-            <body class="${
-              chapterGeneralSettings.pageReader ? 'page-reader' : ''
-            } ${
-              chapterGeneralSettings.pageReaderDisableAnimation
-                ? 'no-animation'
-                : ''
-            }">
-              <div class="transition-chapter" style="transform: ${
-                isNextChapterScreenVisible
-                  ? 'translateX(-100%)'
-                  : 'translateX(0%)'
-              };
-              ${chapterGeneralSettings.pageReader ? '' : 'display: none'}"
-              ">${payload.chapter.name}</div>
-              <div id="LNReader-chapter">
-                ${payload.html}
-              </div>
-              <div id="reader-ui"></div>
-              </body>
-              <script>
-                var initialPageReaderConfig = ${serializeForScript({
-                  nextChapterScreenVisible: isNextChapterScreenVisible,
-                })};
-
-
-                var initialReaderConfig = ${serializeForScript({
-                  readerSettings: initialReaderSettings,
-                  chapterGeneralSettings,
-                  novel: payload.novel,
-                  chapter: payload.chapter,
-                  batteryLevel: shell.batteryLevel,
-                  autoSaveInterval: 2222,
-                  DEBUG: __DEV__,
-                  strings: payload.strings,
-                })}
-              </script>
-              <script src="${assetsUriPrefix}/js/polyfill-onscrollend.js"></script>
-              <script src="${assetsUriPrefix}/js/icons.js"></script>
-              <script src="${assetsUriPrefix}/js/van.js"></script>
-              <script src="${assetsUriPrefix}/js/text-vibe.js"></script>
-              <script src="${assetsUriPrefix}/js/core.js"></script>
-              <script src="${assetsUriPrefix}/js/search.js"></script>
-              <script src="${assetsUriPrefix}/js/index.js"></script>
-              <script src="${assetsUriPrefix}/js/textRemover.js"></script>
-              <script src="${pluginDir}/custom.js"></script>
-              ${buildCustomJSScript(shell.customJS)}
-          </html>
-          `),
+      html: inlineReaderAssets(
+        buildReaderDocument({
+          assetsUriPrefix,
+          pluginDir,
+          readerDir: shell.readerDir,
+          statusBarHeight: STATUS_BAR_HEIGHT,
+          theme: {
+            ...shellTheme,
+            surface0_9: color(shellTheme.surface).alpha(0.9).toString(),
+          },
+          readerSettings: initialReaderSettings,
+          generalSettings: chapterGeneralSettings,
+          novel: payload.novel,
+          chapter: payload.chapter,
+          chapterName: payload.chapter.name,
+          chapterHtml: payload.html,
+          strings: payload.strings,
+          nextChapterScreenVisible: isNextChapterScreenVisible,
+          batteryLevel: shell.batteryLevel,
+          debug: __DEV__,
+          customCSS: shell.customCSS,
+          customJS: shell.customJS,
+        }),
+      ),
     };
   }, [shell]);
 
