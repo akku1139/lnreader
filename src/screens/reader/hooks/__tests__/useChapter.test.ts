@@ -527,7 +527,7 @@ describe('useChapter', () => {
     );
   });
 
-  it('updates chapter progress, caps at 100, and marks chapter read/tracker progress near completion', async () => {
+  it('updates chapter progress, caps at 100, and marks chapter read only at the end', async () => {
     const store = createStore();
     const updateAllTrackedNovels = jest.fn();
     mockUseTrackedNovel.mockReturnValue({
@@ -542,6 +542,7 @@ describe('useChapter', () => {
 
     act(() => {
       result.current.saveProgress(40);
+      result.current.saveProgress(97);
       result.current.saveProgress(130);
     });
 
@@ -553,8 +554,15 @@ describe('useChapter', () => {
     expect(store.state.updateChapterProgress).toHaveBeenNthCalledWith(
       2,
       initialChapter.id,
+      97,
+    );
+    expect(store.state.updateChapterProgress).toHaveBeenNthCalledWith(
+      3,
+      initialChapter.id,
       100,
     );
+    // Progress is normalised over the chapter's scroll range: only the end of
+    // the chapter marks it read.
     expect(store.state.markChapterRead).toHaveBeenCalledTimes(1);
     expect(store.state.markChapterRead).toHaveBeenCalledWith(initialChapter.id);
     expect(mockParseChapterNumber).toHaveBeenCalledWith(
