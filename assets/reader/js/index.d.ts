@@ -91,8 +91,24 @@ interface TTS {
   readable: (element?: HTMLElement) => void;
 }
 
+interface ReaderProgress {
+  /** Document offset the reading area of the current chapter ends at. */
+  end: () => number;
+  /** Scroll range of the current chapter, in document offsets. */
+  range: () => { top: number; max: number; fits: boolean };
+  /** Progress at a scroll position, 0..1. */
+  get: (scrollTop?: number) => number;
+  /** Scroll position showing a progress, inside the current chapter. */
+  scrollTop: (ratio: number) => number;
+  /** Page of a paged chapter that shows a progress. */
+  pageFor: (ratio: number, totalPages: number) => number;
+  /** Progress of a page in a paged chapter. */
+  pageProgress: (page: number, totalPages: number) => number;
+}
+
 declare global {
   const reader: Reader;
+  const readerProgress: ReaderProgress;
   const tts: TTS;
   const pageReader: PageReader;
 }
