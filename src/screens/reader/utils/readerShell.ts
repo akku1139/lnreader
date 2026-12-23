@@ -1,23 +1,20 @@
 import type { ChapterInfo, NovelInfo } from '@database/types';
 import { getString } from '@i18n/translations';
 import type { ImageRequestInit } from '@plugins/types';
+import {
+  buildCustomJSScript,
+  serializeForScript,
+  type ReaderChapterStrings,
+} from './readerDocument';
+
+export { buildCustomJSScript, serializeForScript };
 
 /** Everything that differs between chapters shown in the same reader page. */
 export type ChapterPayload = {
   chapter: ChapterInfo;
   novel: NovelInfo;
   html: string;
-  strings: {
-    finished: string;
-    noNextChapter: string;
-    loadingNextChapter: string;
-    nextChapterLoadFailed: string;
-    retry: string;
-    removeText: string;
-    replaceText: string;
-    saveImage: string;
-    close: string;
-  };
+  strings: ReaderChapterStrings;
   nextChapterScreenVisible: boolean;
 };
 
@@ -131,27 +128,6 @@ export const shouldReloadShell = (
   }
   return !isSameShellKey(prev, next);
 };
-
-/**
- * JSON that is also safe inside an inline `<script>`: a `</script>` in a
- * chapter name or body would otherwise end the script element early.
- */
-export const serializeForScript = (value: unknown) =>
-  JSON.stringify(value).replace(/</g, '\\u003c');
-
-export const buildCustomJSScript = (customJS: string) =>
-  customJS
-    ? `<script id="ln-custom-js">
-      function fn(lnTarget = document.querySelector('#LNReader-chapter'), lnChapter = window.reader.chapter) {
-        let chapterName = lnChapter.name;
-        let html = lnTarget.innerHTML;
-        ${customJS}
-        lnTarget.innerHTML = html;
-      }
-      window.lnApplyCustomJS = fn;
-      document.addEventListener('DOMContentLoaded', () => fn());
-      </script>`
-    : '';
 
 export const buildSetChapterScript = (payload: ChapterPayload) => `
   (function () {
