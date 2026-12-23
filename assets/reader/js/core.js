@@ -191,18 +191,59 @@ window.reader = new (function () {
     schedulePageCalculation();
   });
 
+  /**
+   * Reports the position reached, once per change. `scrollend` is the normal
+   * path; a scroll that never ends - the page is hidden mid-scroll, or a
+   * WebView drops the event - is covered by the autosave interval and by
+   * visibilitychange/pagehide.
+   */
+  let lastSave = '';
+  const saveProgress = () => {
+    if (this.generalSettings.val.pageReader) {
+      return;
+    }
+    const progress = Math.round(window.readerProgress.get() * 100);
+    const save = `${this.chapter.id}:${progress}`;
+    if (save === lastSave) {
+      return;
+    }
+    lastSave = save;
+    this.post({ type: 'save', chapterId: this.chapter.id, data: progress });
+  };
+  /** Saves the position reached right now; `reader.setChapter` calls it too. */
+  this.saveProgress = saveProgress;
+
   document.onscrollend = () => {
     onUserInteraction();
     if (!this.generalSettings.val.pageReader) {
       window.continuousScroll.update();
       window.continuousScroll.trim();
-      this.post({
-        type: 'save',
-        chapterId: this.chapter.id,
-        data: Math.round(window.readerProgress.get() * 100),
-      });
+      saveProgress();
     }
   };
+
+  // While scrolling, report at most every `autoSaveInterval` so a scroll that
+  // never ends (backgrounded page, dropped scrollend) still keeps its place.
+  let progressSaveTimer;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (progressSaveTimer || this.generalSettings.val.pageReader) {
+        return;
+      }
+      progressSaveTimer = setTimeout(() => {
+        progressSaveTimer = undefined;
+        saveProgress();
+      }, this.autoSaveInterval);
+    },
+    { passive: true },
+  );
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      saveProgress();
+    }
+  });
+  window.addEventListener('pagehide', saveProgress);
 
   document.onpointerdown = () => onUserInteraction();
   document.onpointermove = () => onUserInteraction();

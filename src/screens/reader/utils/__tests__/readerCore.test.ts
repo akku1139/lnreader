@@ -57,6 +57,7 @@ const loadReader = async ({
   bionicReading = false,
   pageContentRight = 0,
   scrollWidthPages = 5,
+  autoSaveInterval = 2222,
 }: {
   pageReader?: boolean;
   customJS?: string;
@@ -64,6 +65,7 @@ const loadReader = async ({
   /** Right edge of the laid out paged content, as Range.getClientRects reports it. */
   pageContentRight?: number;
   scrollWidthPages?: number;
+  autoSaveInterval?: number;
 } = {}) => {
   const posted: Posted[] = [];
   const scrollCalls: number[] = [];
@@ -94,7 +96,7 @@ const loadReader = async ({
           novel: { id: 1, name: 'Novel' },
           chapter,
           batteryLevel: 1,
-          autoSaveInterval: 2222,
+          autoSaveInterval,
           DEBUG: false,
           strings,
         })};
@@ -357,6 +359,52 @@ describe('paged reader columns', () => {
     });
     expect(page.window.pageReader.totalPages.val).toBe(5);
     page.close();
+  });
+});
+
+describe('reader progress saving', () => {
+  it('saves while scrolling, at most once per autoSaveInterval', async () => {
+    const { window, posted, close } = await loadReader({
+      autoSaveInterval: 30,
+    });
+    window.scrollTo({ top: restoredTop(25) });
+
+    window.dispatchEvent(new window.document.defaultView!.Event('scroll'));
+    await settle(window, 80);
+
+    expect(posted).toContainEqual({ type: 'save', chapterId: 1, data: 25 });
+    close();
+  });
+
+  it('saves the position reached when the page is hidden or unloaded', async () => {
+    const { window, posted, close } = await loadReader();
+    window.scrollTo({ top: restoredTop(40) });
+    Object.defineProperty(window.document, 'hidden', {
+      value: true,
+      configurable: true,
+    });
+
+    window.document.dispatchEvent(
+      new window.document.defaultView!.Event('visibilitychange'),
+    );
+    expect(posted).toContainEqual({ type: 'save', chapterId: 1, data: 40 });
+
+    posted.length = 0;
+    window.scrollTo({ top: restoredTop(70) });
+    window.dispatchEvent(new window.document.defaultView!.Event('pagehide'));
+    expect(posted).toContainEqual({ type: 'save', chapterId: 1, data: 70 });
+    close();
+  });
+
+  it('does not report the same position twice', async () => {
+    const { window, posted, close } = await loadReader();
+    window.scrollTo({ top: restoredTop(30) });
+
+    window.document.onscrollend?.({} as Event);
+    window.document.onscrollend?.({} as Event);
+
+    expect(posted.filter(event => event.type === 'save')).toHaveLength(1);
+    close();
   });
 });
 
