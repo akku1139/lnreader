@@ -1,17 +1,5 @@
 const { div, p, img, button, span } = van.tags;
 
-const seekbarEnd = () => {
-  const { chapterTop, chapterHeight, chapterElement, segments } = reader;
-  const chapterEnd = chapterTop + chapterHeight;
-  // The ending controls follow the last chapter in the document.
-  return segments[segments.length - 1].element === chapterElement
-    ? Math.max(
-        chapterEnd,
-        (document.scrollingElement ?? document.documentElement).scrollHeight,
-      )
-    : chapterEnd;
-};
-
 /**
  * Registers a callback for the scrolled-through ratio, coalesced to one call
  * per frame. Every scroll-driven indicator shares this: separate `scroll`
@@ -31,12 +19,7 @@ const onScrollRatio = (() => {
       queued = false;
       // Settles which chapter is current first: the ratio is relative to it.
       continuousScroll.update();
-      const end = seekbarEnd();
-      const viewportBottom = window.scrollY + reader.layoutHeight;
-      const ratio = Math.min(
-        1,
-        (viewportBottom - reader.chapterTop) / (end - reader.chapterTop),
-      );
+      const ratio = readerProgress.get();
       for (const callback of callbacks) {
         callback(ratio);
       }
@@ -86,27 +69,27 @@ const ChapterEnding = () => {
     reader.chapterVersion.val >= 0 && reader.generalSettings.val.pageReader
       ? div()
       : reader.generalSettings.val.infiniteScroll
-      ? ContinuousScrollStatus()
-      : div(() =>
-          div(
-            div({ class: 'info-text' }, reader.strings.finished),
-            // Reading `adjacentVersion` subscribes this binding to the adjacent
-            // chapters (and the chapter's strings) being pushed in after the
-            // chapter itself was rendered.
-            reader.adjacentVersion.val >= 0 && reader.nextChapter
-              ? button(
-                  {
-                    class: 'next-button',
-                    onclick: e => {
-                      e.stopPropagation();
-                      reader.post({ type: 'next' });
+        ? ContinuousScrollStatus()
+        : div(() =>
+            div(
+              div({ class: 'info-text' }, reader.strings.finished),
+              // Reading `adjacentVersion` subscribes this binding to the adjacent
+              // chapters (and the chapter's strings) being pushed in after the
+              // chapter itself was rendered.
+              reader.adjacentVersion.val >= 0 && reader.nextChapter
+                ? button(
+                    {
+                      class: 'next-button',
+                      onclick: e => {
+                        e.stopPropagation();
+                        reader.post({ type: 'next' });
+                      },
                     },
-                  },
-                  reader.strings.nextChapter,
-                )
-              : div({ class: 'info-text' }, reader.strings.noNextChapter),
-          ),
-        );
+                    reader.strings.nextChapter,
+                  )
+                : div({ class: 'info-text' }, reader.strings.noNextChapter),
+            ),
+          );
 };
 
 const Scrollbar = () => {
@@ -121,21 +104,16 @@ const Scrollbar = () => {
     }
     if (reader.generalSettings.val.pageReader) {
       pageReader.movePage(
-        parseInt(pageReader.totalPages.val * Math.min(0.99, ratio)),
+        readerProgress.pageFor(ratio, pageReader.totalPages.val),
       );
       return;
     }
-    percentage.val = parseInt(ratio * 100);
+    percentage.val = Math.round(ratio * 100);
     if (lock) {
       window.scrollTo({
         // Kept inside the current chapter: the top of the screen crossing into
         // the previous one would make that one current.
-        top: Math.max(
-          reader.chapterTop,
-          reader.chapterTop +
-            (seekbarEnd() - reader.chapterTop) * ratio -
-            reader.layoutHeight,
-        ),
+        top: readerProgress.scrollTop(ratio),
         behavior: 'instant',
       });
     }
@@ -161,7 +139,10 @@ const Scrollbar = () => {
             id: 'scrollbar-progress',
             style: () => {
               const percentageValue = reader.generalSettings.val.pageReader
-                ? ((pageReader.page.val + 1) / pageReader.totalPages.val) * 100
+                ? readerProgress.pageProgress(
+                    pageReader.page.val,
+                    pageReader.totalPages.val,
+                  ) * 100
                 : percentage.val;
               return horizontal.val
                 ? `width: ${percentageValue}%; height: 100%;`
@@ -319,7 +300,7 @@ const Footer = () => {
     }),
   );
   onScrollRatio(ratio => {
-    percentage.val = parseInt(ratio * 100);
+    percentage.val = Math.round(ratio * 100);
   });
   setInterval(() => {
     if (!reader.generalSettings.val.showBatteryAndTime) {
